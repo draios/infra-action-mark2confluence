@@ -164,3 +164,49 @@ def test_inject_default_parents(monkeypatch, tested_file_name, expected_file_nam
         assert parsed_file_content == expected_file_content
     finally:
         shutil.rmtree(parsed_file_dir)
+
+
+class _FakeProc:
+  returncode = 0
+  def communicate(self, timeout=None):
+    return b"", b""
+
+
+@pytest.mark.parametrize("action, expect_creds", [
+  (main.ACTION_PUBLISH, True),
+  (main.ACTION_DRY_RUN, True),
+  (main.ACTION_VERIFY, False),
+])
+def test_publish_passes_credentials_via_env(monkeypatch, action, expect_creds):
+  calls = {}
+  def fake_popen(args, **kwargs):
+    calls["args"] = args
+    calls["env"] = kwargs["env"]
+    return _FakeProc()
+  monkeypatch.setattr("mark2confluence.main.subprocess.Popen", fake_popen)
+  for var in ("MARK_PASSWORD", "MARK_USERNAME", "MARK_BASE_URL"):
+    monkeypatch.delenv(var, raising=False)
+  inputs = dict(main.DEFAULT_INPUTS)
+  inputs.update({
+    "ACTION": action,
+    "CONFLUENCE_PASSWORD": "s3cr3t with 'quotes' and spaces",
+    "CONFLUENCE_USERNAME": "bot@example.com",
+    "CONFLUENCE_BASE_URL": "https://example.atlassian.net/wiki",
+  })
+  monkeypatch.setattr("mark2confluence.main.cfg", dot.dotify({"inputs": inputs}))
+
+  ok, err = main.publish("/tmp/docs/page with spaces.md")
+
+  assert ok and err is None
+  # secrets never end up on the command line
+  assert not any("s3cr3t" in a for a in calls["args"])
+  assert not {"-p", "-u", "-b"} & set(calls["args"])
+  # the path is passed as a single argument
+  assert calls["args"][-2:] == ["-f", "/tmp/docs/page with spaces.md"]
+  if expect_creds:
+    assert calls["env"]["MARK_PASSWORD"] == "s3cr3t with 'quotes' and spaces"
+    assert calls["env"]["MARK_USERNAME"] == "bot@example.com"
+    assert calls["env"]["MARK_BASE_URL"] == "https://example.atlassian.net/wiki"
+  else:
+    assert "MARK_PASSWORD" not in calls["env"]
+    assert "--compile-only" in calls["args"]

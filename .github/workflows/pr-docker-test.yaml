@@ -4,20 +4,34 @@ on:
     branches: ["main"]
     types: [opened, synchronize, reopened]
 
+permissions:
+  contents: read
+
 jobs:
   test-action:
     name: "Test mark2confluence Action"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # post the test result comment on the PR
+      pull-requests: write
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: step-security/setup-buildx-action@e50058a0fcd8d1a7d626c905502d010a468bf238 # v4.4.1
 
       - name: Build Docker image
         id: build
-        uses: docker/build-push-action@v5
+        uses: step-security/docker-build-push-action@b736dc8a921e02a288f956d3dd9111e276a4cfec # v7.4.0
         with:
           context: .
           file: ./Dockerfile
@@ -153,7 +167,7 @@ jobs:
             mark2confluence:pr-test /workspace/mark2confluence/main.py || echo "✅ Error handling test completed (expected no files found)"
 
       - name: Comment on PR
-        uses: actions/github-script@v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         if: success()
         with:
           script: |
@@ -177,7 +191,7 @@ jobs:
             });
 
       - name: Comment on PR (Failure)
-        uses: actions/github-script@v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         if: failure()
         with:
           script: |

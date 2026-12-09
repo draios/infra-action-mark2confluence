@@ -2,19 +2,26 @@ name: Sanity Checks
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
 jobs:
   pre-commit:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
-      with:
-        github_token: ${{ secrets.GITHUB_TOKEN }}
-    - uses: actions/setup-python@v3
-      with:
-        python-version: '3.12'
-    - uses: pre-commit/action@v3.0.1
-      with:
-        token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: step-security/pre-commit-action@7a07828799af2ab42e743e713087062c39044a63 # v3.0.1
+
   tagging:
     name: "Tagging (dry-run)"
     needs: pre-commit
@@ -22,23 +29,35 @@ jobs:
     outputs:
       new_tag: ${{ steps.tag_version.outputs.new_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Bump version and push tag
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Calculate next version (dry-run)
         id: tag_version
-        uses: mathieudutour/github-tag-action@v5.6
+        uses: step-security/github-tag-action@dd2b178882cb75cf859679b69df1e5792d8bd8ed # v7.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           dry_run: true
-      - run: echo "Calculated Next Tag is ${{ steps.tag_version.outputs.new_tag }}"
+      - env:
+          NEW_TAG: ${{ steps.tag_version.outputs.new_tag }}
+        run: echo "Calculated Next Tag is ${NEW_TAG}"
+
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: arduino/setup-task@v1
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: step-security/arduino-setup-task@793c87da104f27ef7dacab5cb89ce8337595e576 # v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Lint and tests
-        run: |
-          task test
+        run: task test

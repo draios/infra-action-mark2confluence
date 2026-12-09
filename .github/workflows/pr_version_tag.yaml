@@ -4,18 +4,29 @@ on:
     branches: ["main"]
     types: [opened, synchronize, reopened]
 
+permissions:
+  contents: read
+
 jobs:
   tag_pr_version:
     name: "Tag PR Version"
     runs-on: ubuntu-latest
+    permissions:
+      # push the vX.Y.Z-dev-PR<N> tag
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          egress-policy: audit
+
+      # credentials are persisted on purpose: the job pushes the PR tag
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
           fetch-depth: 0
 
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -23,13 +34,14 @@ jobs:
         id: get_version
         run: |
           python scripts/bump_version.py --get-current
-          echo "current_version=$(python scripts/bump_version.py --get-current)" >> $GITHUB_OUTPUT
+          echo "current_version=$(python scripts/bump_version.py --get-current)" >> "$GITHUB_OUTPUT"
 
       - name: Create PR version tag
         id: create_tag
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          CURRENT_VERSION: ${{ steps.get_version.outputs.current_version }}
         run: |
-          PR_NUMBER=${{ github.event.number }}
-          CURRENT_VERSION="${{ steps.get_version.outputs.current_version }}"
           PR_TAG="v${CURRENT_VERSION}-dev-PR${PR_NUMBER}"
 
           echo "Processing PR tag: $PR_TAG"
@@ -52,5 +64,5 @@ jobs:
           git tag "$PR_TAG"
           git push origin "$PR_TAG"
 
-          echo "tag_name=$PR_TAG" >> $GITHUB_OUTPUT
+          echo "tag_name=$PR_TAG" >> "$GITHUB_OUTPUT"
           echo "Tagged commit: $(git rev-parse HEAD)"
