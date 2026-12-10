@@ -6,7 +6,14 @@ This Action uses [mark](https://github.com/kovetskiy/mark) to accomplish this ta
 
 ## Installation
 
-This project uses `requirements.txt` as the single source of truth for dependencies. Both Poetry and Pipenv can natively read from requirements.txt.
+`requirements.in` lists the top-level runtime dependencies and is the source of truth. `requirements.txt` is generated from it, with pinned versions and hashes, and is what the Docker image installs (`pip install --require-hashes`). Test dependencies live in `requirements-dev.in` / `requirements-dev.txt`.
+
+After editing `requirements.in` or `requirements-dev.in`, regenerate the locked files:
+
+```bash
+uv pip compile requirements.in --generate-hashes --universal --python-version 3.12 -o requirements.txt
+uv pip compile requirements-dev.in --generate-hashes --universal --python-version 3.12 -o requirements-dev.txt
+```
 
 ### Quick Setup (Recommended)
 
@@ -42,8 +49,8 @@ task sync-pipenv
 # Install Poetry if you haven't already
 curl -sSL https://install.python-poetry.org | python3 -
 
-# Install dependencies from requirements.txt
-poetry add $(cat requirements.txt)
+# Install dependencies from requirements.in
+poetry add $(grep -v '^#' requirements.in)
 
 # Run the application
 poetry run mark2confluence
@@ -55,8 +62,8 @@ poetry run mark2confluence
 # Install Pipenv if you haven't already
 pip install pipenv
 
-# Install dependencies from requirements.txt
-pipenv install -r requirements.txt
+# Install dependencies from requirements.in
+pipenv install -r requirements.in
 
 # Run the application
 pipenv run mark2confluence
@@ -65,8 +72,8 @@ pipenv run mark2confluence
 #### Using pip
 
 ```bash
-# Install from requirements.txt
-pip install -r requirements.txt
+# Install the locked dependencies (with tests)
+pip install --require-hashes -r requirements-dev.txt
 
 # Or install in development mode
 pip install -e .
@@ -77,14 +84,14 @@ python mark2confluence/main.py
 
 ### Managing Dependencies
 
-When you update `requirements.txt`, update your preferred package manager:
+When you update `requirements.in`, regenerate the locked files (see above) and update your preferred package manager:
 
 ```bash
 # For Poetry
-poetry add $(cat requirements.txt)
+poetry add $(grep -v '^#' requirements.in)
 
 # For Pipenv
-pipenv install -r requirements.txt
+pipenv install -r requirements.in
 
 # Or use make commands
 make sync-poetry
@@ -160,6 +167,7 @@ Files under `tests/resources/` will have `FOO->Tests->Resources` as headers, whi
 
 ## Example workflow
 
+Pin the action to a release commit SHA, not to `main` or a tag (tags can be moved). Get the SHA of a release with `gh api repos/draios/infra-action-mark2confluence/commits/<tag> --jq .sha`.
 
 ```yaml
 name: Docs Test and Publish
@@ -170,13 +178,13 @@ jobs:
   helm-suite:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     # - name: myOtherJob1
     #   run:
 
     - name: Test docs generation
-      uses: draios/infra-action-mark2confluence@main
+      uses: draios/infra-action-mark2confluence@<release-commit-sha> # <release tag>
       with:
         action: "dry-run"
         DOC_DIR_PATTERN: ".*"
@@ -188,7 +196,7 @@ jobs:
 
 
     - name: Test docs generation
-      uses: draios/infra-action-mark2confluence@main
+      uses: draios/infra-action-mark2confluence@<release-commit-sha> # <release tag>
       with:
         action: "publish"
         DOC_DIR_PATTERN: ".*"
@@ -213,7 +221,7 @@ jobs:
   documentation:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         # For pushes getting the diff from the previous commit might be tricky:
         # if you squash and merge you will create only one new commit, so you
@@ -224,10 +232,10 @@ jobs:
         # cover the commit history.
         fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
 
-    - uses: tj-actions/changed-files@v14.3
+    - uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
       id: changed-files
 
-    - uses: draios/infra-action-mark2confluence@main
+    - uses: draios/infra-action-mark2confluence@<release-commit-sha> # <release tag>
       with:
         action: "${{ github.event_name == 'push' && 'publish' || 'dry-run' }}"
         FILES: ${{ steps.changed-files.outputs.all_changed_files }}

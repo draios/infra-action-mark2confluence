@@ -18,10 +18,10 @@ sync-poetry: ## Update Poetry dependencies from requirements.txt
 		if [ -n "$$line" ] && [ "$${line:0:1}" != "#" ]; then \
 			poetry add "$$line"; \
 		fi; \
-	done < requirements.txt
+	done < requirements.in
 
 sync-pipenv: ## Update Pipenv dependencies from requirements.txt
-	pipenv install -r requirements.txt
+	pipenv install -r requirements.in
 
 test: ## Run tests
 	pytest tests/

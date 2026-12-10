@@ -1,0 +1,4 @@
+# Dev/test dependencies (runtime deps included). Regenerate with:
+#   uv pip compile requirements-dev.in --generate-hashes --python-version 3.12 -o requirements-dev.txt
+-r requirements.in
+pytest >= 7.0.1
