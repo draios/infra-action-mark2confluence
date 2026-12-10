@@ -232,7 +232,7 @@ jobs:
         # cover the commit history.
         fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
 
-    - uses: step-security/changed-files@4f22382816c0c1e409ad3ef837abbb6e44e4da99 # v47.0.6
+    - uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
       id: changed-files
 
     - uses: draios/infra-action-mark2confluence@<release-commit-sha> # <release tag>

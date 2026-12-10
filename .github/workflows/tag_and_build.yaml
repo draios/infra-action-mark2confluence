@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - uses: step-security/pre-commit-action@7a07828799af2ab42e743e713087062c39044a63 # v3.0.1
+      - uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
 
   tagging:
     name: "Tagging"
@@ -35,7 +35,7 @@ jobs:
           python-version: '3.12'
       - name: Bump version and push tag
         id: tag_version
-        uses: step-security/github-tag-action@dd2b178882cb75cf859679b69df1e5792d8bd8ed # v7.0.0
+        uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
       - name: Update version in pyproject.toml
@@ -66,7 +66,7 @@ jobs:
       - name: Post to a Slack channel
         if: ${{ success() }}
         id: slack_success
-        uses: step-security/slack-github-action@fd40160713f6a8cec8aceb5c1e3c0a1e42960eb2 # v4.0.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           method: chat.postMessage
           token: ${{ secrets.SLACK_BOT_TOKEN }}
