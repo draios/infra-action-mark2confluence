@@ -1,5 +1,4 @@
 import os
-import shlex
 import sys
 import re
 import subprocess
@@ -69,7 +68,7 @@ def load_vars():
 
   if os.getenv("LOGURU_LEVEL"):
     logger.remove()
-    logger.add(sys.stderr, level=os.getenv['LOGURU_LEVEL'])
+    logger.add(sys.stderr, level=os.getenv('LOGURU_LEVEL'))
 
 
 def publish(path: str)-> tuple:
@@ -85,22 +84,21 @@ def publish(path: str)-> tuple:
   if cfg.inputs.MERMAID_PROVIDER:
     mermaid_provider = f"--mermaid-provider {cfg.inputs.MERMAID_PROVIDER}"
 
-  # Build command line with proper flag handling
+  # Build the argv list directly (no shell, no re-splitting) so values with
+  # spaces or quotes are passed as-is.
   cmd_parts = ['mark']
 
-  # Add required flags only if values are provided
-  # For verify mode, no credentials needed
-  if cfg.inputs.ACTION == ACTION_VERIFY:
-    # No credentials needed for verify mode
-    pass
-  else:
-    # For real operations, require actual credentials
+  # Credentials are passed through mark's env vars (MARK_USERNAME,
+  # MARK_PASSWORD, MARK_BASE_URL) instead of CLI flags, so they don't show up
+  # in the process list. Verify mode is compile-only and needs no credentials.
+  env = os.environ.copy()
+  if cfg.inputs.ACTION != ACTION_VERIFY:
     if cfg.inputs.CONFLUENCE_PASSWORD:
-      cmd_parts.extend(['-p', cfg.inputs.CONFLUENCE_PASSWORD])
+      env['MARK_PASSWORD'] = cfg.inputs.CONFLUENCE_PASSWORD
     if cfg.inputs.CONFLUENCE_USERNAME:
-      cmd_parts.extend(['-u', cfg.inputs.CONFLUENCE_USERNAME])
+      env['MARK_USERNAME'] = cfg.inputs.CONFLUENCE_USERNAME
     if cfg.inputs.CONFLUENCE_BASE_URL:
-      cmd_parts.extend(['-b', cfg.inputs.CONFLUENCE_BASE_URL])
+      env['MARK_BASE_URL'] = cfg.inputs.CONFLUENCE_BASE_URL
 
   # Add optional flags
   if mermaid_provider:
@@ -119,9 +117,7 @@ def publish(path: str)-> tuple:
   # Add file path
   cmd_parts.extend(['-f', path])
 
-  cmd_line = ' '.join(cmd_parts)
-  args = shlex.split(cmd_line)
-  proc = subprocess.Popen(args, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd = os.path.dirname(path))
+  proc = subprocess.Popen(cmd_parts, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=os.path.dirname(path), env=env)
 
   try:
     out, errs = proc.communicate(timeout=120)

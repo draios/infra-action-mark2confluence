@@ -57,7 +57,7 @@ tasks:
   sync-poetry:
     desc: "Update Poetry dependencies from requirements.txt"
     sources:
-      - requirements.txt
+      - requirements.in
     generates:
       - poetry.lock
     method: checksum
@@ -68,23 +68,23 @@ tasks:
           if [ -n "$line" ] && [ "${line:0:1}" != "#" ]; then
             poetry add "$line"
           fi
-        done < requirements.txt
+        done < requirements.in
 
   sync-pipenv:
     desc: "Update Pipenv dependencies from requirements.txt"
     sources:
-      - requirements.txt
+      - requirements.in
     generates:
       - Pipfile.lock
     method: checksum
     cmds:
-      - pipenv install -r requirements.txt
+      - pipenv install -r requirements.in
 
   dependency-install:
     cmds:
-      - .venv/bin/pip3 install -r requirements.txt
+      - .venv/bin/pip3 install --require-hashes -r requirements-dev.txt
     sources:
-      - requirements.txt
+      - requirements-dev.txt
     method: checksum
 
   setup:
