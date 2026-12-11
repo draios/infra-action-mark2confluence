@@ -1,10 +1,11 @@
 [tool.poetry]
 name = "mark2confluence"
-# version here is the soure of truth for the project
-# and it is automatically updated by the GHA
-version = "0.3.0"
+# Placeholder, not maintained: the release version is the git tag, created
+# automatically on every merge to main (tag_and_build.yaml).
+version = "0.0.0"
 description = "A GitHub Action to convert Markdown files to Confluence pages using mark"
 authors = ["Devops <devops@sysdig.com>"]
+license = "Apache-2.0"
 readme = "README.md"
 packages = [{include = "mark2confluence"}]
 
