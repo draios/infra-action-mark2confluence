@@ -5,6 +5,7 @@ name = "mark2confluence"
 version = "0.0.0"
 description = "A GitHub Action to convert Markdown files to Confluence pages using mark"
 authors = ["Devops <devops@sysdig.com>"]
+license = "Apache-2.0"
 readme = "README.md"
 packages = [{include = "mark2confluence"}]
 
