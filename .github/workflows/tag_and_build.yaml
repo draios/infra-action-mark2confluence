@@ -23,38 +23,19 @@ jobs:
     needs: pre-commit
     runs-on: ubuntu-latest
     permissions:
-      # push the release tag and the pyproject.toml version bump commit
+      # push the release tag (through the API, with GITHUB_TOKEN)
       contents: write
     outputs:
       next_tag: ${{ steps.tag_version.outputs.new_version }}
     steps:
-      # credentials are persisted on purpose: the job pushes the version bump commit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          persist-credentials: false
       - name: Bump version and push tag
         id: tag_version
         uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Update version in pyproject.toml
-        env:
-          NEW_VERSION: ${{ steps.tag_version.outputs.new_version }}
-        run: python scripts/bump_version.py "${NEW_VERSION}"
-      - name: Commit and push version update
-        env:
-          NEW_VERSION: ${{ steps.tag_version.outputs.new_version }}
-        run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          git add pyproject.toml
-          if git diff --staged --quiet; then
-            echo "No changes to commit - version already up to date"
-          else
-            git commit -m "Bump version to ${NEW_VERSION}"
-            git push
-          fi
       - env:
           NEW_VERSION: ${{ steps.tag_version.outputs.new_version }}
         run: echo "Calculated Next Tag is ${NEW_VERSION}"
