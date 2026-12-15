@@ -18,9 +18,15 @@ ACTION_VERIFY = "verify"
 ENV_PREFIXES = {
   "inputs": "INPUT_",
   "github": "GITHUB_",
-  "actions": "ACTIONS_",
-  "runner": "RUNNER_",
 }
+
+# Values accepted by mark (kovetskiy/mark util/flags.go)
+MARK_LOG_LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARNING', 'ERROR', 'FATAL']
+MERMAID_PROVIDERS = ['cloudscript', 'mermaid-go']
+
+# Config keys whose values are never logged
+SENSITIVE_KEY_PARTS = ('PASSWORD', 'TOKEN', 'SECRET', 'KEY')
+REDACTED = "***"
 
 # SANE DEFAULTS
 DEFAULT_INPUTS = {
@@ -49,9 +55,30 @@ DEFAULT_GITHUB = {
 cfg =dot.dotify({
   "inputs": DEFAULT_INPUTS,
   "github": DEFAULT_GITHUB,
-  "actions": {},
-  "runner": {},
 })
+
+
+def setup_logging():
+  # loguru logs at DEBUG unless told otherwise: default to INFO, and set the
+  # level before anything is logged.
+  level = (os.getenv("LOGURU_LEVEL") or "INFO").upper()
+  logger.remove()
+  try:
+    logger.add(sys.stderr, level=level)
+  except ValueError:
+    logger.add(sys.stderr, level="INFO")
+    logger.warning(f"Unknown LOGURU_LEVEL {level}, using INFO")
+
+
+def redact(config: dict) -> dict:
+  """Copy of the config with the values of sensitive keys replaced, for logging."""
+  return {
+    section: {
+      key: REDACTED if value and any(part in key.upper() for part in SENSITIVE_KEY_PARTS) else value
+      for key, value in values.items()
+    }
+    for section, values in config.items()
+  }
 
 
 def load_vars():
@@ -64,28 +91,30 @@ def load_vars():
     for key, value in candidate.items():
       cfg[k][key] = value
 
-  logger.debug(pformat(cfg))
+  logger.debug(pformat(redact(cfg)))
 
-  if os.getenv("LOGURU_LEVEL"):
-    logger.remove()
-    logger.add(sys.stderr, level=os.getenv('LOGURU_LEVEL'))
+
+def validate_inputs():
+  global cfg
+  provider = cfg.inputs.MERMAID_PROVIDER
+  if provider and provider not in MERMAID_PROVIDERS:
+    logger.error(f"Setup error, MERMAID_PROVIDER must be one of {', '.join(MERMAID_PROVIDERS)}, provided: {provider}")
+    exit(1)
+
+
+def mark_log_level():
+  """mark --log-level value: MARK_LOG_LEVEL input, MARK_LOG_LEVEL env, then LOGURU_LEVEL input."""
+  for candidate in (cfg.inputs.MARK_LOG_LEVEL, os.getenv('MARK_LOG_LEVEL'), cfg.inputs.LOGURU_LEVEL):
+    if candidate and candidate.upper() in MARK_LOG_LEVELS:
+      return candidate.upper()
+  return None
 
 
 def publish(path: str)-> tuple:
   global cfg
 
-  other_args = ""
-  if cfg.inputs.ACTION == ACTION_DRY_RUN:
-    other_args = "--dry-run"
-  elif cfg.inputs.ACTION == ACTION_VERIFY:
-    other_args = "--compile-only"
-
-  mermaid_provider = ""
-  if cfg.inputs.MERMAID_PROVIDER:
-    mermaid_provider = f"--mermaid-provider {cfg.inputs.MERMAID_PROVIDER}"
-
-  # Build the argv list directly (no shell, no re-splitting) so values with
-  # spaces or quotes are passed as-is.
+  # Build the argv list directly (no shell, no string splitting): each value
+  # is a single argument, and option values come from fixed lists.
   cmd_parts = ['mark']
 
   # Credentials are passed through mark's env vars (MARK_USERNAME,
@@ -101,18 +130,16 @@ def publish(path: str)-> tuple:
       env['MARK_BASE_URL'] = cfg.inputs.CONFLUENCE_BASE_URL
 
   # Add optional flags
-  if mermaid_provider:
-    cmd_parts.extend(mermaid_provider.split())
-  if other_args:
-    cmd_parts.extend(other_args.split())
+  if cfg.inputs.MERMAID_PROVIDER in MERMAID_PROVIDERS:
+    cmd_parts.extend(['--mermaid-provider', cfg.inputs.MERMAID_PROVIDER])
+  if cfg.inputs.ACTION == ACTION_DRY_RUN:
+    cmd_parts.append('--dry-run')
+  elif cfg.inputs.ACTION == ACTION_VERIFY:
+    cmd_parts.append('--compile-only')
 
-  # Add log level if specified
-  if cfg.inputs.MARK_LOG_LEVEL and cfg.inputs.MARK_LOG_LEVEL.upper() in ['TRACE', 'DEBUG', 'INFO', 'WARNING', 'ERROR', 'FATAL']:
-    cmd_parts.extend(['--log-level', cfg.inputs.MARK_LOG_LEVEL.upper()])
-  elif os.getenv('MARK_LOG_LEVEL'):
-    cmd_parts.extend(['--log-level', os.getenv('MARK_LOG_LEVEL')])
-  elif cfg.inputs.LOGURU_LEVEL and cfg.inputs.LOGURU_LEVEL.upper() in ['TRACE', 'DEBUG', 'INFO', 'WARNING', 'ERROR', 'FATAL']:
-    cmd_parts.extend(['--log-level', cfg.inputs.LOGURU_LEVEL.upper()])
+  log_level = mark_log_level()
+  if log_level:
+    cmd_parts.extend(['--log-level', log_level])
 
   # Add file path
   cmd_parts.extend(['-f', path])
@@ -288,7 +315,9 @@ def inject_default_parents(path: str, default_parents_cfg: List[ParentCfg]):
 
 def main()->int:
   global cfg
+  setup_logging()
   load_vars()
+  validate_inputs()
 
   tpl = check_header_template(cfg.inputs.HEADER_TEMPLATE)
 
