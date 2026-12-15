@@ -39,18 +39,3 @@ jobs:
       - env:
           NEW_VERSION: ${{ steps.tag_version.outputs.new_version }}
         run: echo "Calculated Next Tag is ${NEW_VERSION}"
-
-  post_slack:
-    runs-on: ubuntu-latest
-    needs: tagging
-    steps:
-      - name: Post to a Slack channel
-        if: ${{ success() }}
-        id: slack_success
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          method: chat.postMessage
-          token: ${{ secrets.SLACK_BOT_TOKEN }}
-          payload: |
-            channel: "sdcadmin-operator"
-            text: ":cool-doge: `${{ github.repository }}` new version: ${{ needs.tagging.outputs.next_tag }}"
