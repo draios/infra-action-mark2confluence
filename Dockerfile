@@ -1,5 +1,5 @@
 # python:3.12-slim, pinned by digest. Bump the digest to pick up base image fixes.
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS builder
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS builder
 ENV MARK="14.1.1"
 # sha256 of mark_Linux_x86_64.tar.gz, from https://github.com/kovetskiy/mark/releases/download/${MARK}/checksums.txt
 ENV MARK_SHA256="6d26864876fe1df5c0970dad3594ed32ae4c46b7b2f4a6bdfc668ba7d89b748c"
@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir --require-hashes --target=/app -r requirements.tx
     tar -xzf mark_Linux_x86_64.tar.gz mark && chmod +x mark && mv mark /usr/local/bin/mark && \
     rm -f mark_Linux_x86_64.tar.gz
 
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 # Chrome is installed in this stage, not copied from the builder: mark's
 # mermaid-go provider renders diagrams with it, and it needs all of
 # /opt/google/chrome plus its shared-library dependencies.
