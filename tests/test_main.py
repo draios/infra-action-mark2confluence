@@ -24,13 +24,42 @@ def test_load_env_prefixes():
     prefixes = main.ENV_PREFIXES
     os.environ[f"{prefixes['inputs']}DOC_DIR_PATTERN"] = "foo"
     os.environ[f"{prefixes['github']}REPOSITORY"] = "foo"
-    os.environ[f"{prefixes['actions']}FOO"] = "foo"
-    os.environ[f"{prefixes['runner']}FOO"] = "foo"
     main.load_vars()
     assert main.cfg.inputs["DOC_DIR_PATTERN"] == "foo"
     assert main.cfg.github["REPOSITORY"] == "foo"
-    assert main.cfg.actions["FOO"] == "foo"
-    assert main.cfg.runner["FOO"] == "foo"
+    # ACTIONS_* / RUNNER_* (runtime tokens) are not loaded
+    assert set(main.cfg.keys()) == {"inputs", "github"}
+
+def test_load_vars_debug_log_redacts_secrets(monkeypatch):
+    messages = []
+    main.logger.remove()
+    handler = main.logger.add(lambda m: messages.append(str(m)), level="DEBUG")
+    monkeypatch.setenv("INPUT_CONFLUENCE_PASSWORD", "s3cr3t-password")
+    monkeypatch.setenv("GITHUB_TOKEN", "ghs_s3cr3t")
+    monkeypatch.setenv("ACTIONS_RUNTIME_TOKEN", "runtime-s3cr3t")
+    try:
+        main.load_vars()
+    finally:
+        main.logger.remove(handler)
+    logged = "".join(messages)
+    assert "CONFLUENCE_PASSWORD" in logged
+    assert "s3cr3t" not in logged
+    # the real values are still loaded
+    assert main.cfg.inputs.CONFLUENCE_PASSWORD == "s3cr3t-password"
+
+def test_redact():
+    config = {"inputs": {"CONFLUENCE_PASSWORD": "x", "MY_API_KEY": "y", "EMPTY_TOKEN": "", "DOC_DIR": "docs"}}
+    assert main.redact(config) == {"inputs": {"CONFLUENCE_PASSWORD": main.REDACTED, "MY_API_KEY": main.REDACTED, "EMPTY_TOKEN": "", "DOC_DIR": "docs"}}
+
+@pytest.mark.parametrize("level, debug_logged", [(None, False), ("info", False), ("DEBUG", True), ("not-a-level", False)])
+def test_setup_logging_level(monkeypatch, capsys, level, debug_logged):
+    if level is None:
+        monkeypatch.delenv("LOGURU_LEVEL", raising=False)
+    else:
+        monkeypatch.setenv("LOGURU_LEVEL", level)
+    main.setup_logging()
+    main.logger.debug("debug-marker")
+    assert ("debug-marker" in capsys.readouterr().err) == debug_logged
 
 def test_begins_with_mark_headers():
     resource_directory = f"{RESOURCE_DIR}/markdown/test_begins_with_mark_headers"
@@ -210,3 +239,56 @@ def test_publish_passes_credentials_via_env(monkeypatch, action, expect_creds):
   else:
     assert "MARK_PASSWORD" not in calls["env"]
     assert "--compile-only" in calls["args"]
+
+
+def _run_publish(monkeypatch, **inputs_override):
+  calls = {}
+  def fake_popen(args, **kwargs):
+    calls["args"] = args
+    return _FakeProc()
+  monkeypatch.setattr("mark2confluence.main.subprocess.Popen", fake_popen)
+  inputs = dict(main.DEFAULT_INPUTS)
+  inputs.update(inputs_override)
+  monkeypatch.setattr("mark2confluence.main.cfg", dot.dotify({"inputs": inputs}))
+  main.publish("/tmp/docs/page.md")
+  return calls["args"]
+
+
+def test_publish_mermaid_provider_is_one_argument(monkeypatch):
+  args = _run_publish(monkeypatch, MERMAID_PROVIDER="mermaid-go", ACTION=main.ACTION_DRY_RUN)
+  assert args[:4] == ["mark", "--mermaid-provider", "mermaid-go", "--dry-run"]
+
+
+def test_publish_ignores_unknown_mermaid_provider(monkeypatch):
+  args = _run_publish(monkeypatch, MERMAID_PROVIDER="mermaid-go --edit-lock")
+  assert "--mermaid-provider" not in args
+  assert "--edit-lock" not in args
+
+
+@pytest.mark.parametrize("provider, exits", [("", False), ("cloudscript", False), ("mermaid-go", False), ("mermaid-go --edit-lock", True)])
+def test_validate_inputs_mermaid_provider(monkeypatch, provider, exits):
+  inputs = dict(main.DEFAULT_INPUTS, MERMAID_PROVIDER=provider)
+  monkeypatch.setattr("mark2confluence.main.cfg", dot.dotify({"inputs": inputs}))
+  if exits:
+    with pytest.raises(SystemExit):
+      main.validate_inputs()
+  else:
+    main.validate_inputs()
+
+
+@pytest.mark.parametrize("input_level, env_level, expected", [
+  ("debug", None, "DEBUG"),
+  ("", "TRACE", "TRACE"),
+  ("", "INFO --dry-run", "INFO"),  # invalid env value is ignored, LOGURU_LEVEL input default is used
+  ("bogus", None, "INFO"),
+])
+def test_publish_log_level(monkeypatch, input_level, env_level, expected):
+  if env_level is None:
+    monkeypatch.delenv("MARK_LOG_LEVEL", raising=False)
+  else:
+    monkeypatch.setenv("MARK_LOG_LEVEL", env_level)
+  args = _run_publish(monkeypatch, MARK_LOG_LEVEL=input_level)
+  i = args.index("--log-level")
+  assert args[i + 1] == expected
+  assert "--dry-run" in args  # from the default ACTION, not from the env value
+  assert args.count("--dry-run") == 1
