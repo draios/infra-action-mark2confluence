@@ -16,18 +16,17 @@ RUN pip install --no-cache-dir --require-hashes --target=/app -r requirements.tx
     rm -f mark_Linux_x86_64.tar.gz
 
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
-# Fingerprint of the Google Linux package signing key (primary key), see
-# https://www.google.com/linuxrepositories/. The apt repo is trusted only if
-# the downloaded key is exactly this one.
-ENV GOOGLE_LINUX_KEY_FPR="EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796"
-
 # Chrome is installed in this stage, not copied from the builder: mark's
 # mermaid-go provider renders diagrams with it, and it needs all of
 # /opt/google/chrome plus its shared-library dependencies.
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y curl gnupg ca-certificates && \
+# google_fpr: fingerprint of the Google Linux package signing key (primary
+# key), see https://www.google.com/linuxrepositories/. The apt repo is trusted
+# only if the downloaded key is exactly this one.
+RUN google_fpr="EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796" && \
+    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y curl gnupg ca-certificates && \
     mkdir -p /etc/apt/keyrings && \
     curl -fsSL https://dl.google.com/linux/linux_signing_key.pub -o /tmp/google.pub && \
-    test "$(gpg --show-keys --with-colons /tmp/google.pub | awk -F: '$1 == "pub" { getline; print $10 }')" = "${GOOGLE_LINUX_KEY_FPR}" && \
+    test "$(gpg --show-keys --with-colons /tmp/google.pub | awk -F: '$1 == "pub" { getline; print $10 }')" = "${google_fpr}" && \
     gpg --dearmor -o /etc/apt/keyrings/google-chrome.gpg /tmp/google.pub && rm -f /tmp/google.pub && \
     echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list && \
     apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y google-chrome-stable && \
