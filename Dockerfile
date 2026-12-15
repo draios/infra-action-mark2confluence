@@ -32,7 +32,15 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-instal
     echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list && \
     apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y google-chrome-stable && \
     apt-get purge -y --auto-remove curl gnupg && \
-    rm -rf /var/lib/apt/lists/* /root/.gnupg
+    rm -rf /var/lib/apt/lists/* /root/.gnupg && \
+    printf '#!/bin/sh\nexec /opt/google/chrome/google-chrome --no-sandbox "$@"\n' > /usr/local/bin/google-chrome && \
+    chmod 755 /usr/local/bin/google-chrome
+# /usr/local/bin/google-chrome (found first in PATH by chromedp) starts Chrome
+# with --no-sandbox. Chrome's sandbox needs user namespaces, which Docker's
+# default seccomp profile denies to the non-root user (1001) this image runs as,
+# and a Docker action can't change the container's security options. Chrome
+# only renders the repository's own diagrams from a local data: page with the
+# mermaid.js bundled in mark; it loads nothing remote.
 
 COPY --from=builder /app /app
 COPY --from=builder /usr/local/bin/mark /usr/bin/mark
