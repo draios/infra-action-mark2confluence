@@ -49,8 +49,8 @@ The script reads configuration from environment variables with specific prefixes
 | `MODIFIED_INTERVAL` | `"0"` | Only process files modified within N minutes |
 | `CONFLUENCE_PASSWORD` | `""` | Confluence password |
 | `CONFLUENCE_USERNAME` | `""` | Confluence username |
-| `CONFLUENCE_BASE_URL` | `""` | Confluence base URL |
-| `MERMAID_PROVIDER` | `""` | Mermaid diagram provider |
+| `CONFLUENCE_BASE_URL` | `""` | Confluence base URL; on Cloud, `https://api.atlassian.com/ex/confluence/<cloud-id>` |
+| `MERMAID_PROVIDER` | `""` | Deprecated and ignored |
 | `DEFAULT_PARENTS` | `""` | Default parent page configuration |
 
 #### **GitHub Variables** (`GITHUB_` prefix)
@@ -96,7 +96,7 @@ DOC_DIR="docs" ACTION="publish" python mark2confluence/main.py
     doc_dir_pattern: ".*\\.md$"
     confluence_username: ${{ secrets.CONFLUENCE_USERNAME }}
     confluence_password: ${{ secrets.CONFLUENCE_PASSWORD }}
-    confluence_base_url: "https://your-domain.atlassian.net"
+    confluence_base_url: "https://api.atlassian.com/ex/confluence/${{ vars.CONFLUENCE_CLOUD_ID }}"
 ```
 
 ## File Processing Logic

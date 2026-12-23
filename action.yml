@@ -11,7 +11,7 @@ inputs:
     description: "Password for confluence"
     required: true
   CONFLUENCE_BASE_URL:
-    description: Confluence base url
+    description: "Confluence base url. On Confluence Cloud: https://api.atlassian.com/ex/confluence/<cloud-id>"
     required: true
   DOC_DIR:
     description: The root directory where to look for markdown files
@@ -34,7 +34,8 @@ inputs:
     required: false
     default: "---\n\n**WARNING**: This page is automatically generated from [this source code]({{source_link}})\n\n---\n<!-- Include: ac:toc -->\n\n"
   MERMAID_PROVIDER:
-    description: "Defines the mermaid provider to use. Supported options are: cloudscript, mermaid-go"
+    description: "Deprecated and ignored: mark always renders mermaid diagrams with headless Chrome"
+    deprecationMessage: "MERMAID_PROVIDER is ignored and will be removed: mark always renders mermaid diagrams with headless Chrome"
     required: false
     default: ""
   default_parents:

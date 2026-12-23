@@ -254,26 +254,31 @@ def _run_publish(monkeypatch, **inputs_override):
   return calls["args"]
 
 
-def test_publish_mermaid_provider_is_one_argument(monkeypatch):
-  args = _run_publish(monkeypatch, MERMAID_PROVIDER="mermaid-go", ACTION=main.ACTION_DRY_RUN)
-  assert args[:4] == ["mark", "--mermaid-provider", "mermaid-go", "--dry-run"]
+@pytest.mark.parametrize("action, expected", [
+  (main.ACTION_PUBLISH, ["mark", "--log-level", "INFO", "publish", "-f", "/tmp/docs/page.md"]),
+  (main.ACTION_DRY_RUN, ["mark", "--log-level", "INFO", "publish", "--dry-run", "-f", "/tmp/docs/page.md"]),
+  (main.ACTION_VERIFY, ["mark", "--log-level", "INFO", "publish", "--compile-only", "-f", "/tmp/docs/page.md"]),
+])
+def test_publish_runs_the_publish_command(monkeypatch, action, expected):
+  monkeypatch.delenv("MARK_LOG_LEVEL", raising=False)
+  assert _run_publish(monkeypatch, ACTION=action) == expected
 
 
-def test_publish_ignores_unknown_mermaid_provider(monkeypatch):
-  args = _run_publish(monkeypatch, MERMAID_PROVIDER="mermaid-go --edit-lock")
-  assert "--mermaid-provider" not in args
+@pytest.mark.parametrize("provider", ["mermaid-go", "cloudscript", "mermaid-go --edit-lock"])
+def test_publish_ignores_mermaid_provider(monkeypatch, provider):
+  args = _run_publish(monkeypatch, MERMAID_PROVIDER=provider)
+  assert not any("mermaid" in a for a in args)
   assert "--edit-lock" not in args
 
 
-@pytest.mark.parametrize("provider, exits", [("", False), ("cloudscript", False), ("mermaid-go", False), ("mermaid-go --edit-lock", True)])
-def test_validate_inputs_mermaid_provider(monkeypatch, provider, exits):
+@pytest.mark.parametrize("provider, warns", [("", False), ("cloudscript", True), ("mermaid-go", True), ("mermaid-go --edit-lock", True)])
+def test_validate_inputs_mermaid_provider_is_deprecated(monkeypatch, provider, warns):
+  warnings = []
+  monkeypatch.setattr("mark2confluence.main.logger.warning", warnings.append)
   inputs = dict(main.DEFAULT_INPUTS, MERMAID_PROVIDER=provider)
   monkeypatch.setattr("mark2confluence.main.cfg", dot.dotify({"inputs": inputs}))
-  if exits:
-    with pytest.raises(SystemExit):
-      main.validate_inputs()
-  else:
-    main.validate_inputs()
+  main.validate_inputs()
+  assert bool(warnings) == warns
 
 
 @pytest.mark.parametrize("input_level, env_level, expected", [

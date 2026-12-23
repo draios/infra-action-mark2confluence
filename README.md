@@ -117,8 +117,19 @@ task sync-pipenv
 ```yaml
 CONFLUENCE_USERNAME: ${{ secrets.CONFLUENCE_USERNAME }} # CONFLUENCE_USERNAME (Confluence username) must be set in GitHub Repo secrets
 CONFLUENCE_PASSWORD: ${{ secrets.CONFLUENCE_PASSWORD }} # CONFLUENCE_PASSWORD (Confluence api key) must be set in GitHub Repo secrets
-CONFLUENCE_BASE_URL: https://sysdig.atlassian.net/wiki # Confluence base url
+CONFLUENCE_BASE_URL: https://api.atlassian.com/ex/confluence/${{ vars.CONFLUENCE_CLOUD_ID }} # Confluence base url, see below
 ```
+
+### Confluence Cloud base URL
+
+Confluence Cloud answers `410 Gone` to mark's page lookups on the site URL (`https://<site>.atlassian.net/wiki`), see
+[kovetskiy/mark#1342](https://github.com/kovetskiy/mark/issues/1342). Use the API gateway,
+`https://api.atlassian.com/ex/confluence/<cloud-id>`, where mark uses the v2 API. `<cloud-id>` is the `cloudId` from
+`https://<site>.atlassian.net/_edge/tenant_info`; keep it in a repository or organization variable. The same username
+and API token work.
+
+**Migrating from v0.3.x:** bump the pinned SHA, switch `CONFLUENCE_BASE_URL` to the gateway URL, and drop
+`MERMAID_PROVIDER` (deprecated and ignored).
 
 ## Optional environment variables
 
@@ -129,7 +140,7 @@ MODIFIED_INTERVAL: "0" # Last modified files in minutes
 FILES: "" # space separated list of file to upload (relative to the repo root directory).
           # if FILES is defined; DOC_DIR, DOC_DIR_PATTERN and MODIFIED_INTERVAL are ignored
 HEADER_TEMPLATE: "---\n\n**WARNING**: This page is automatically generated from [this source code]({{source_link}})\n\n---\n<!-- Include: ac:toc -->\n\n" # This is a jinja template used as header, source_link is automatically resolved as github source url of the current file
-MERMAID_PROVIDER: "" # Defines the mermaid provider to use. Supported options are: cloudscript, mermaid-go
+MERMAID_PROVIDER: "" # Deprecated and ignored: mark always renders mermaid diagrams with headless Chrome
 default_parents: "" # Automatically inject space and parents headers for the files under the specified directory, format: DIR=SPACE->PARENT1->PARENT2, each definition is separated by a newline
 ```
 
@@ -189,7 +200,7 @@ jobs:
         action: "dry-run"
         DOC_DIR_PATTERN: ".*"
         DOC_DIR: docs
-        CONFLUENCE_BASE_URL: https://your.atlassian.net/wiki
+        CONFLUENCE_BASE_URL: https://api.atlassian.com/ex/confluence/${{ vars.CONFLUENCE_CLOUD_ID }}
         CONFLUENCE_USERNAME: ${{ secrets.CONFLUENCE_USERNAME }}
         CONFLUENCE_PASSWORD: ${{ secrets.CONFLUENCE_PASSWORD }}
 
@@ -201,7 +212,7 @@ jobs:
         action: "publish"
         DOC_DIR_PATTERN: ".*"
         DOC_DIR: docs
-        CONFLUENCE_BASE_URL: https://your.atlassian.net/wiki
+        CONFLUENCE_BASE_URL: https://api.atlassian.com/ex/confluence/${{ vars.CONFLUENCE_CLOUD_ID }}
         CONFLUENCE_USERNAME: ${{ secrets.CONFLUENCE_USERNAME }}
         CONFLUENCE_PASSWORD: ${{ secrets.CONFLUENCE_PASSWORD }}
 
@@ -239,7 +250,7 @@ jobs:
       with:
         action: "${{ github.event_name == 'push' && 'publish' || 'dry-run' }}"
         FILES: ${{ steps.changed-files.outputs.all_changed_files }}
-        CONFLUENCE_BASE_URL: https://your.atlassian.net/wiki
+        CONFLUENCE_BASE_URL: https://api.atlassian.com/ex/confluence/${{ vars.CONFLUENCE_CLOUD_ID }}
         CONFLUENCE_USERNAME: ${{ secrets.CONFLUENCE_USERNAME }}
         CONFLUENCE_PASSWORD: ${{ secrets.CONFLUENCE_PASSWORD }}
 
