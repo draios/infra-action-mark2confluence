@@ -49,6 +49,10 @@ ENV DOC_PREFIX=/github/workspace/
 ENV LOGURU_FORMAT="<lvl>{level:7} {message}</lvl>"
 # loguru defaults to DEBUG; main.py also defaults to INFO. Override with env LOGURU_LEVEL.
 ENV LOGURU_LEVEL="INFO"
+# Chrome, which renders every mermaid diagram, needs a writable HOME. The
+# Actions runner sets its own (/github/home); this one covers plain docker run.
+RUN install -d -o 1001 -g 1001 /home/mark
+ENV HOME=/home/mark
 USER 1001:1001
 ENTRYPOINT [ "python" ]
 CMD ["/app/mark2confluence/main.py"]

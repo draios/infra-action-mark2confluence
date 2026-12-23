@@ -128,11 +128,9 @@ jobs:
         run: |
           echo "Testing mermaid rendering (headless Chrome in the image)..."
 
-          # The image's own entrypoint and code (/app), with a writable HOME like
-          # the runner's /github/home. test-page.md has a mermaid diagram: the run
-          # fails if Chrome can't render it.
+          # The image's own entrypoint and code (/app). test-page.md has a mermaid
+          # diagram: the run fails if Chrome can't render it.
           docker run --rm \
-            -e HOME=/tmp \
             -e INPUT_ACTION=verify \
             -e INPUT_FILES="test-docs/test-page.md" \
             -e GITHUB_WORKSPACE=/workspace \
