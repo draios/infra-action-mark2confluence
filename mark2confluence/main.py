@@ -22,7 +22,7 @@ ENV_PREFIXES = {
 
 # Values accepted by mark (kovetskiy/mark util/flags.go)
 MARK_LOG_LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARNING', 'ERROR', 'FATAL']
-MERMAID_PROVIDERS = ['cloudscript', 'mermaid-go']
+MARK_PUBLISH_COMMAND = "publish"
 
 # Config keys whose values are never logged
 SENSITIVE_KEY_PARTS = ('PASSWORD', 'TOKEN', 'SECRET', 'KEY')
@@ -96,10 +96,8 @@ def load_vars():
 
 def validate_inputs():
   global cfg
-  provider = cfg.inputs.MERMAID_PROVIDER
-  if provider and provider not in MERMAID_PROVIDERS:
-    logger.error(f"Setup error, MERMAID_PROVIDER must be one of {', '.join(MERMAID_PROVIDERS)}, provided: {provider}")
-    exit(1)
+  if cfg.inputs.MERMAID_PROVIDER:
+    logger.warning("MERMAID_PROVIDER is deprecated and ignored: mark renders mermaid diagrams with headless Chrome, always")
 
 
 def mark_log_level():
@@ -129,19 +127,17 @@ def publish(path: str)-> tuple:
     if cfg.inputs.CONFLUENCE_BASE_URL:
       env['MARK_BASE_URL'] = cfg.inputs.CONFLUENCE_BASE_URL
 
-  # Add optional flags
-  if cfg.inputs.MERMAID_PROVIDER in MERMAID_PROVIDERS:
-    cmd_parts.extend(['--mermaid-provider', cfg.inputs.MERMAID_PROVIDER])
+  # Global flags go before the command, publish flags after it.
+  log_level = mark_log_level()
+  if log_level:
+    cmd_parts.extend(['--log-level', log_level])
+
+  cmd_parts.append(MARK_PUBLISH_COMMAND)
   if cfg.inputs.ACTION == ACTION_DRY_RUN:
     cmd_parts.append('--dry-run')
   elif cfg.inputs.ACTION == ACTION_VERIFY:
     cmd_parts.append('--compile-only')
 
-  log_level = mark_log_level()
-  if log_level:
-    cmd_parts.extend(['--log-level', log_level])
-
-  # Add file path
   cmd_parts.extend(['-f', path])
 
   proc = subprocess.Popen(cmd_parts, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=os.path.dirname(path), env=env)

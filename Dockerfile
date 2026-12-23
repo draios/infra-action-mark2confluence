@@ -1,8 +1,8 @@
 # python:3.12-slim, pinned by digest. Bump the digest to pick up base image fixes.
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS builder
-ENV MARK="14.1.1"
+ENV MARK="v17.5.0"
 # sha256 of mark_Linux_x86_64.tar.gz, from https://github.com/kovetskiy/mark/releases/download/${MARK}/checksums.txt
-ENV MARK_SHA256="6d26864876fe1df5c0970dad3594ed32ae4c46b7b2f4a6bdfc668ba7d89b748c"
+ENV MARK_SHA256="e7fab249dd2fdb2eb6273b9f009234bb215d93707b17a4ab85ae3cb26ca65c99"
 
 COPY . /app
 WORKDIR /app
@@ -49,6 +49,10 @@ ENV DOC_PREFIX=/github/workspace/
 ENV LOGURU_FORMAT="<lvl>{level:7} {message}</lvl>"
 # loguru defaults to DEBUG; main.py also defaults to INFO. Override with env LOGURU_LEVEL.
 ENV LOGURU_LEVEL="INFO"
+# Chrome, which renders every mermaid diagram, needs a writable HOME. The
+# Actions runner sets its own (/github/home); this one covers plain docker run.
+RUN install -d -o 1001 -g 1001 /home/mark
+ENV HOME=/home/mark
 USER 1001:1001
 ENTRYPOINT [ "python" ]
 CMD ["/app/mark2confluence/main.py"]
