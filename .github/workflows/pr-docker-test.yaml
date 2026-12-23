@@ -123,10 +123,10 @@ jobs:
 
           echo "✅ Specific files test completed successfully"
 
-      - name: Test action with the mermaid-go provider
-        id: mermaid-go-test
+      - name: Test action with mermaid rendering
+        id: mermaid-test
         run: |
-          echo "Testing mermaid-go rendering (headless Chrome in the image)..."
+          echo "Testing mermaid rendering (headless Chrome in the image)..."
 
           # The image's own entrypoint and code (/app), with a writable HOME like
           # the runner's /github/home. test-page.md has a mermaid diagram: the run
@@ -134,7 +134,6 @@ jobs:
           docker run --rm \
             -e HOME=/tmp \
             -e INPUT_ACTION=verify \
-            -e INPUT_MERMAID_PROVIDER=mermaid-go \
             -e INPUT_FILES="test-docs/test-page.md" \
             -e GITHUB_WORKSPACE=/workspace \
             -e GITHUB_REPOSITORY=test/mark2confluence \
@@ -143,7 +142,7 @@ jobs:
             -v $(pwd):/workspace \
             mark2confluence:pr-test
 
-          echo "✅ mermaid-go test completed successfully"
+          echo "✅ mermaid test completed successfully"
 
       - name: Test action with parent configuration
         id: parent-config-test
@@ -195,7 +194,7 @@ jobs:
             - ✅ Docker image built successfully
             - ✅ Dry-run mode with directory scanning
             - ✅ Specific files processing
-            - ✅ mermaid-go rendering (headless Chrome)
+            - ✅ mermaid rendering (headless Chrome)
             - ✅ Parent page configuration
             - ✅ Error handling
 
